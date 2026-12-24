@@ -3,7 +3,7 @@ import type { Joint } from "../engine/joints";
 import type { Rope } from "../engine/rope";
 import type { Vec2 } from "../engine/vec2";
 import { World } from "../engine/world";
-import type { Scene } from "../scenes/scene";
+import type { Diagram, Scene } from "../scenes/scene";
 import { buildChainRope, buildPulleyRope, CONNECT_STEPS, DEFAULT_CONNECT, isRouteKind, routeHint, type ConnectOptions } from "./connect";
 import { DEFAULT_SPAWN, SPAWN_LABELS, spawnBody, type SpawnSettings } from "./spawn";
 import { ViewSettings } from "./viewSettings";
@@ -24,6 +24,7 @@ export type MouseMode = "none" | "force" | "move" | "create" | "connect" | "meas
 export class Simulation {
     world = new World();
     scene: Scene;
+    diagram: Diagram | null = null;
     readonly scenes: Scene[];
     paused = false;
     timeScale = 1;
@@ -63,7 +64,8 @@ export class Simulation {
     loadScene(scene: Scene): void {
         this.scene = scene;
         this.world = new World();
-        scene.build(this.world);
+        this.diagram = scene.build(this.world) || null;
+        if (scene.startPaused) this.paused = true;
         this.world.stepListeners.push((w) => this.recorder.sample(w, this.ruler.length()));
         this.stopwatch.reset();
         this.ruler.clear();

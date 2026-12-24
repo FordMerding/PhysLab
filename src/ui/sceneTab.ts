@@ -57,7 +57,7 @@ export function createSceneTab(sim: Simulation, controls: ViewControls, camera: 
     };
 
     const saveAsNew = (): void => {
-        const data = serializeScene(sim.world, uniqueName(currentName()), view());
+        const data = serializeScene(sim.world, uniqueName(currentName()), view(), sim.diagram);
         sim.addScene(sceneFromData(data));
         persist();
         say(`Saved “${data.name}”`);
@@ -65,7 +65,7 @@ export function createSceneTab(sim: Simulation, controls: ViewControls, camera: 
     const update = (): void => {
         const old = sim.scene;
         if (!old.data) return;
-        const data = serializeScene(sim.world, currentName(), view());
+        const data = serializeScene(sim.world, currentName(), view(), sim.diagram);
         sim.replaceScene(old, sceneFromData(data));
         persist();
         say(`Updated “${data.name}”`);
@@ -87,7 +87,7 @@ export function createSceneTab(sim: Simulation, controls: ViewControls, camera: 
         say(`Deleted “${scene.name}”`);
     };
     const exportScene = (): void => {
-        const data = serializeScene(sim.world, currentName(), view());
+        const data = serializeScene(sim.world, currentName(), view(), sim.diagram);
         download(sceneFileName(data.name), JSON.stringify(data), "application/json");
         say(`Exported “${data.name}”`);
     };

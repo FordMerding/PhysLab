@@ -5,7 +5,7 @@ import { Rope } from "../engine/rope";
 import { DistanceJoint, PinJoint, PulleyJoint, SpringJoint, type Joint } from "../engine/joints";
 import { PulleyRope } from "../engine/pulleyRope";
 import type { Shape } from "../engine/shapes";
-import type { Scene } from "../scenes/scene";
+import type { Diagram, Scene } from "../scenes/scene";
 
 // Saving and loading scenes as JSON (a .json file, or the browser's local storage).
 //
@@ -40,6 +40,7 @@ export interface BodyData {
     friction: number;
     linearDamping: number;
     angularDamping: number;
+    appliedForce?: V2;
     color: string;
     category: number;
     mask: number;
@@ -92,6 +93,7 @@ export interface SceneFile {
         positionIterations: number;
     };
     bodies: BodyData[];
+    diagram?: Diagram<number>;
     ropes: RopeData[];
     joints: JointData[];
 }
@@ -103,7 +105,27 @@ export const LIMITS = { bodies: 1000, joints: 2000, ropes: 100, ropeNodes: 5000,
 
 const v2 = (v: Vec2): V2 => [v.x, v.y];
 
-export function serializeScene(world: World, name: string, view: SceneFile["view"]): SceneFile {
+// Convert overlay references between live bodies and file indices, skipping deleted bodies.
+function mapDiagram<A, B>(diagram: Diagram<A> | null | undefined, convert: (body: A) => B | undefined): Diagram<B> | undefined {
+    if (!diagram) return undefined;
+    const ref = (body?: A) => body === undefined ? undefined : convert(body);
+    const masses: Diagram<B>["masses"] = [];
+    for (const [body, symbol] of diagram.masses) {
+        const id = convert(body);
+        if (id !== undefined) masses.push(symbol ? [id, symbol] : [id]);
+    }
+    return {
+        masses,
+        incline: ref(diagram.incline),
+        push: ref(diagram.push),
+        clearance: ref(diagram.clearance),
+        lift: ref(diagram.lift),
+        targetAcceleration: diagram.targetAcceleration,
+        labelTensions: diagram.labelTensions,
+    };
+}
+
+export function serializeScene(world: World, name: string, view: SceneFile["view"], diagram?: Diagram | null): SceneFile {
     const ropeOf = new Map<Body, [number, number]>();
     world.ropes.forEach((r, ri) => r.nodes.forEach((n, ni) => ropeOf.set(n, [ri, ni])));
     const listed = world.bodies.filter((b) => !world.isBoundary(b) && !ropeOf.has(b));
@@ -125,6 +147,7 @@ export function serializeScene(world: World, name: string, view: SceneFile["view
         friction: b.friction,
         linearDamping: b.linearDamping,
         angularDamping: b.angularDamping,
+        appliedForce: b.appliedForce.lenSq() ? v2(b.appliedForce) : undefined,
         color: b.color,
         category: b.category,
         mask: b.mask,
@@ -169,6 +192,7 @@ export function serializeScene(world: World, name: string, view: SceneFile["view
             positionIterations: world.positionIterations,
         },
         bodies,
+        diagram: mapDiagram(diagram, b => index.get(b)),
         ropes,
         joints,
     };
@@ -271,6 +295,30 @@ const parseRef = (v: unknown, what: string): Ref => {
     return fail(`${what} is not a valid reference`);
 };
 
+function parseDiagram(raw: unknown, bodies: BodyData[]): Diagram<number> | undefined {
+    if (raw === undefined) return undefined;
+    if (!isObject(raw)) return fail("invalid diagram");
+    const body = (id: unknown): number => {
+        const i = parseRef(id, "diagram body");
+        if (typeof i !== "number" || !bodies[i] || bodies[i].shape.type === "plane") return fail("invalid diagram body");
+        return i;
+    };
+    const optional = (id: unknown) => id === undefined ? undefined : body(id);
+    return {
+        masses: list(raw.masses, "mass labels", LIMITS.bodies).map(entry => {
+            if (!Array.isArray(entry)) return fail("invalid mass label");
+            const symbol = text(entry[1], "");
+            return symbol ? [body(entry[0]), symbol] : [body(entry[0])];
+        }),
+        incline: optional(raw.incline),
+        push: optional(raw.push),
+        clearance: optional(raw.clearance),
+        lift: optional(raw.lift),
+        targetAcceleration: raw.targetAcceleration === undefined ? undefined : num(raw.targetAcceleration, "target acceleration"),
+        labelTensions: raw.labelTensions === true || undefined,
+    };
+}
+
 // Checks an untrusted value and returns clean scene data; throws an Error with a readable message.
 export function parseScene(input: unknown): SceneFile {
     if (!isObject(input) || input.format !== SCENE_FORMAT) return fail("This is not a PhysLab scene file");
@@ -297,6 +345,7 @@ export function parseScene(input: unknown): SceneFile {
             friction: num(raw.friction, "friction", 0, 100, 0.4),
             linearDamping: num(raw.linearDamping, "linear damping", 0, 1000, 0),
             angularDamping: num(raw.angularDamping, "angular damping", 0, 1000, 0),
+            appliedForce: raw.appliedForce === undefined ? undefined : vec(raw.appliedForce, "applied force"),
             color: color(raw.color, "#888888"),
             category: num(raw.category, "category", -2147483648, 4294967295, 1),
             mask: num(raw.mask, "mask", -2147483648, 4294967295, 0xffffffff),
@@ -427,6 +476,7 @@ export function parseScene(input: unknown): SceneFile {
             positionIterations: Math.round(num(w.positionIterations, "position iterations", 0, 30, 6)),
         },
         bodies,
+        diagram: parseDiagram(input.diagram, bodies),
         ropes,
         joints,
     };
@@ -453,7 +503,7 @@ function shapeOf(d: ShapeData): Shape {
     return { type: "plane", normal: new Vec2(d.n[0], d.n[1]).normalize(), offset: d.offset };
 }
 
-export function buildWorld(data: SceneFile, world: World): void {
+export function buildWorld(data: SceneFile, world: World): Diagram | undefined {
     const s = data.world;
     world.gravity = new Vec2(s.gravity[0], s.gravity[1]);
     world.fixedDt = s.fixedDt;
@@ -475,6 +525,7 @@ export function buildWorld(data: SceneFile, world: World): void {
             friction: d.friction,
             linearDamping: d.linearDamping,
             angularDamping: d.angularDamping,
+            appliedForce: d.appliedForce && new Vec2(...d.appliedForce),
             color: d.color,
             category: d.category,
             mask: d.mask,
@@ -535,11 +586,12 @@ export function buildWorld(data: SceneFile, world: World): void {
         joint.lineWidth = d.lineWidth;
         world.addJoint(joint);
     }
+    return mapDiagram(data.diagram, i => bodies[i]);
 }
 
 // A scene that builds itself from saved data. `data` marks it as a user scene.
 export function sceneFromData(data: SceneFile): Scene {
-    return { name: data.name, view: { ...data.view }, build: (world) => buildWorld(data, world), data };
+    return { name: data.name, view: { ...data.view }, startPaused: !!data.diagram, build: (world) => buildWorld(data, world), data };
 }
 
 // a safe file name for a scene

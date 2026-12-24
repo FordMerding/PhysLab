@@ -25,7 +25,9 @@ const CURSORS: Record<MouseMode, string> = { none: "default", force: "grab", mov
 function fitZoom(scene: Scene): number {
     const { zoom, w, h } = scene.view;
     const small = window.innerWidth <= 900;
-    return Math.min(zoom, (window.innerWidth * 0.9) / w, (window.innerHeight * (small ? 0.5 : 0.9)) / h);
+    // Leave the left dock clear of the textbook diagrams while keeping the apparatus centred.
+    const width = sim.diagram && !scene.data && !small ? window.innerWidth - 560 : window.innerWidth * 0.9;
+    return Math.min(zoom, width / w, (window.innerHeight * (small ? 0.5 : 0.9)) / h);
 }
 
 const showMode = sim.onModeChange;

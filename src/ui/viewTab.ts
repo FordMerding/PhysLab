@@ -23,7 +23,7 @@ export function createViewTab(sim: Simulation, inspector: { auto: () => boolean;
     show.body.append(
         checkbox("Grid", v.grid, (on) => (v.grid = on)).element,
         marked("Velocity", ["#66bb6a"], v.velocity, (on) => (v.velocity = on)),
-        marked("Forces", ["#ff7043", "#4fc3f7"], v.forces, (on) => (v.forces = on)),
+        marked("Forces", ["#ff7043", "#4fc3f7", "#ffd54a"], v.forces, (on) => (v.forces = on)),
         marked("Net force", ["#ffffff"], v.netForce, (on) => (v.netForce = on))
     );
 

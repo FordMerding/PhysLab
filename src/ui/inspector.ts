@@ -93,10 +93,25 @@ function bodyContent(sim: Simulation, body: Body, onListChange: () => void): Con
     advanced.body.append(linDamp.element, angDamp.element);
 
     const dynamics = section("Forces");
+    const initial = body.appliedForce;
+    let direction = Math.atan2(initial.y, initial.x);
+    const apply = (magnitude: number) => {
+        body.appliedForce = new Vec2(magnitude, 0).rotate(direction);
+    };
+    const applied = numberField({
+        label: "Applied force", value: initial.len(), min: 0, max: 1e6, step: 0.01, unit: "N", onChange: apply,
+    });
+    const heading = numberField({
+        label: "Direction", value: direction * DEG, step: 0.1, unit: "°",
+        onChange: (v) => {
+            direction = v / DEG;
+            apply(body.appliedForce.len());
+        },
+    });
     const weight = info("Weight");
     const contact = info("Contacts & joints");
     const net = info("Net force");
-    dynamics.body.append(weight.element, contact.element, net.element);
+    dynamics.body.append(applied.element, heading.element, weight.element, contact.element, net.element);
 
     const remove = button(
         "Delete object",
@@ -140,7 +155,10 @@ function bodyContent(sim: Simulation, body: Body, onListChange: () => void): Con
             const cy = body.smoothForceY;
             weight.set(`${vec(wx, wy, "N")}  (${num(mag(wx, wy))})`);
             contact.set(`${vec(cx, cy, "N")}  (${num(mag(cx, cy))})`);
-            net.set(`${vec(wx + cx, wy + cy, "N")}  (${num(mag(wx + cx, wy + cy))})`);
+            const force = body.isStatic ? Vec2.ZERO : body.appliedForce;
+            const nx = wx + cx + force.x;
+            const ny = wy + cy + force.y;
+            net.set(`${vec(nx, ny, "N")}  (${num(mag(nx, ny))})`);
         },
     };
 }

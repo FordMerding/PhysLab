@@ -6,11 +6,13 @@ import type { Simulation } from "../sim/simulation";
 import { Ruler } from "../sim/ruler";
 import { buildPulleyRope } from "../sim/connect";
 import type { Camera } from "./camera";
+import { drawDiagram } from "./diagram";
 
 const GRID_MIN_PIXELS = 60;
 const VELOCITY_COLOR = "#66bb6a";
 const WEIGHT_COLOR = "#ff7043";
 const CONTACT_COLOR = "#4fc3f7";
+const APPLIED_COLOR = "#ffd54a";
 const NET_COLOR = "#ffffff";
 const AUTO_VELOCITY_PX = 70; // longest velocity arrow with auto-scale
 const AUTO_FORCE_PX = 90; // longest force arrow with auto-scale
@@ -78,6 +80,7 @@ export class Renderer {
 
         const sorted = world.bodies.filter((b) => b.visible && b.shape.type !== "plane").sort((p, q) => p.z - q.z);
         for (const b of sorted) this.drawBody(b);
+        drawDiagram(ctx, cam, dpr, sim);
         if (sim.selectedBody) this.drawSelection(sim.selectedBody);
 
         if (sim.mode === "connect") {
@@ -186,7 +189,7 @@ export class Renderer {
             maxV = Math.max(maxV, Math.hypot(b.vx, b.vy));
             const w = weight(b);
             const c = contact(b);
-            maxF = Math.max(maxF, w.len(), c.len(), w.add(c).len());
+            maxF = Math.max(maxF, w.len(), c.len(), b.appliedForce.len(), w.add(c).add(b.appliedForce).len());
         }
         const vPx = view.autoScale ? (maxV > 1e-9 ? AUTO_VELOCITY_PX / maxV : 0) : view.velocityScale;
         const fPx = view.autoScale ? (maxF > 1e-9 ? AUTO_FORCE_PX / maxF : 0) : view.forceScale;
@@ -204,8 +207,9 @@ export class Renderer {
             if (view.forces) {
                 arrow(b.pos, weight(b), fPx, WEIGHT_COLOR, "N");
                 arrow(b.pos, contact(b), fPx, CONTACT_COLOR, "N");
+                arrow(b.pos, b.appliedForce, fPx, APPLIED_COLOR, "N");
             }
-            if (view.netForce) arrow(b.pos, weight(b).add(contact(b)), fPx, NET_COLOR, "N");
+            if (view.netForce) arrow(b.pos, weight(b).add(contact(b)).add(b.appliedForce), fPx, NET_COLOR, "N");
         }
         return labels;
     }

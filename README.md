@@ -79,6 +79,24 @@ A scene is saved with everything in it: objects with their position and velocity
 - **Export** downloads the scene as a `.physlab.json` file; **Import** reads one or several such files, so scenes can be passed to other students or teachers. Files are checked on loading: a broken or oversized file is rejected with a message and never starts a simulation.
 - The browser's storage is per browser and per web address. Use Export for backups.
 
+### Seven mechanics problems
+
+Choose a numbered example under **Scene → Open**. Each opens paused. Use **Step** or **Resume**, then **Reset** to return to the diagram. For the shortest runs, try 0.1× speed. Compare measurements with theory before the first impact.
+
+| Scene | Setup |
+| --- | --- |
+| 1. Three blocks | K (1 kg) hangs from the left pulley, L (8 kg) slides on the table and M (5 kg) slides on the 37° slope. Both surfaces have μ = 0.1. |
+| 2. Opposite slopes | 5 kg on the 37° face and 1 kg on the 53° face, both with μ = 0.25. |
+| 3. Horizontal push | A 6 N push on the 2 kg block helps the 4 kg block descend the 37° slope. |
+| 4. Uphill pull | A 40 N force pulls the 3 kg and 2 kg blocks up a 37° slope. |
+| 5. Atwood drop | Both masses (1.5 and 2.5 kg) start 1.25 m above the floor. The arrow tracks clearance. |
+| 6. Pulley lift | The 2 kg pulley carries 50 kg. At g = 9.81 m/s² the two strands each need (50 + 2) × (9.81 + 2) / 2 = 307.06 N for 2 m/s² upward acceleration. |
+| 7. Horizontal tackle | The 1 kg block travels twice as far as the hanging 6 kg mass. Select the two ropes to compare their tensions. |
+
+The ropes and unmarked sliding surfaces are frictionless. For the numerical solver, the free end in problem 6 has a 1 g handle and the movable pulley in problem 7 has a 10 g axle on a frictionless horizontal guide. The tests in `tests/mechanicsProblems.test.ts` compare these simulations with the ideal equations.
+
+Edit a constant force in **Inspector → Forces → Applied force**. Its direction is in degrees counterclockwise from the positive horizontal axis. It acts through the centre of mass and contributes to net force. The dynamometer still measures only contacts and joints. Saved copies and exports retain the force and diagram labels.
+
 ## Measuring tools (Measure tab)
 
 - **Stopwatch** with laps, one lap per line (lap time and time since the previous lap). It runs on simulation time, so it stops when the simulation is paused and respects the speed setting.

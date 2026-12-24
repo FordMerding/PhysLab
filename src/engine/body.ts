@@ -18,6 +18,7 @@ export interface BodyOptions {
     visible?: boolean;
     linearDamping?: number; // 1/s, velocity drag
     angularDamping?: number;
+    appliedForce?: Vec2; // constant force at the centre of mass, N in world coordinates
 }
 
 export interface Aabb {
@@ -53,6 +54,7 @@ export class Body {
     visible: boolean;
     linearDamping: number;
     angularDamping: number;
+    appliedForce: Vec2;
 
     // per-step diagnostics for the inspector: acceleration over the last step, and the force
     // that joints and contacts applied (impulses summed over the step / step length)
@@ -102,6 +104,7 @@ export class Body {
         this.visible = o.visible ?? true;
         this.linearDamping = o.linearDamping ?? 0;
         this.angularDamping = o.angularDamping ?? 0;
+        this.appliedForce = o.appliedForce ?? Vec2.ZERO;
     }
 
     get shape(): Shape {
@@ -233,8 +236,8 @@ export class Body {
 
     integrateVelocity(gravity: Vec2, dt: number): void {
         if (this.isStatic) return;
-        this.vx += (gravity.x + this.fx * this.invMass) * dt;
-        this.vy += (gravity.y + this.fy * this.invMass) * dt;
+        this.vx += (gravity.x + (this.fx + this.appliedForce.x) * this.invMass) * dt;
+        this.vy += (gravity.y + (this.fy + this.appliedForce.y) * this.invMass) * dt;
         this.angVel += this.torque * this.invInertia * dt;
         if (this.linearDamping !== 0) {
             const d = 1 / (1 + dt * this.linearDamping);
